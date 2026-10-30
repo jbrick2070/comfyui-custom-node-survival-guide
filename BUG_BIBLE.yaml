@@ -12526,3 +12526,51 @@ bugs:
     Assert the narrow-shape prompt contains no wide-shape example text.
   tags: ["llm", "structured-output", "post-validator", "small-model", "prompt-example", "answer-shape", "clean-pass"]
   legacy_id: "OTR-PBUG-20261016-03"
+- id: "12.198"
+  phase: 12
+  area: "a-node-pack-that-pip-installs-at-run-time-is-flagged-code-install"
+  symptom: |
+    Every version published to the Comfy Registry after some date is Flagged
+    and the newest Active one is weeks old. The registry's status_reason
+    (GET /nodes/<id>/versions?include_status_reason=true, sorted by
+    createdAt) reads "policy-vN: code-install" on the last versions a
+    reviewer looked at and "policy-vN: reflag-pending-review" on everything
+    newer, while the pack's own lexical scan replica reads 0 findings on all
+    of them.
+  cause: |
+    An engine installed its own runtime package the first time it loaded:
+    `[sys.executable, "-m", "pip", "install", ...]` (with a `uv pip`
+    fallback) spawned from a node's load path, routed through the pack's own
+    spawn boundary so no bare `subprocess.run(` literal remained. The
+    registry's published standards forbid exactly this ("Runtime package
+    installation through subprocess calls is not permitted"). Its second
+    automated layer, a pylint pass, reports the call as
+    `subprocess-pip-install` (severity high), and its policy reviewer reads
+    through wrappers to the argv. A lexical YARA replica sees neither: the
+    pip words are string literals, which it strips. `reflag-pending-review`
+    is the review queue every flagged pack sits in before its verdict, not a
+    finding of its own.
+  fix: |
+    Remove the run-time install. The engine imports the package the user
+    installed and otherwise refuses with the one pip line in its message
+    (pinned to the tested version range), hardware refusals first so a box
+    that could never run the package is not told to install it; an optional
+    engine degrades to its fallback, never the render. A pip line belongs in
+    a script the user runs by hand or in requirements/pyproject, never in
+    code a node imports, and the user's own install is their licence
+    acceptance. Delete the allowlist entries only the installer needed.
+    Teach the local scan replica what the verdict exposed: an AST rule for
+    a call whose argv carries "pip" and then "install" (any callee), or a
+    spawn-named callee handed a "pip install" string, plus the
+    `__import__(` literal. Then say in every document that the user
+    installs the package.
+  verify: |
+    Static: over the SHIPPED set (git-tracked minus .comfyignore), no Python
+    call spawns a pip install in either shape; the rule fires on the old
+    engine source and does not fire on an error message that merely quotes
+    a pip line. Live: the next published version's status_reason reads
+    "Passed automated checks" or "reviewed-safe", not a class verdict.
+    Download the published node.zip from cdn.comfy.org and grep IT, never
+    the tree.
+  tags: ["registry", "comfy-registry", "pip", "runtime-install", "subprocess", "code-install", "pylint", "yara", "status_reason", "reflag-pending-review", "publishing"]
+  legacy_id: "OTR-PBUG-20261030-01"

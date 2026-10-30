@@ -820,6 +820,34 @@ class TestPhase07VRAM:
 # BUG-09.02: FFmpeg subprocess pipe deadlock prevention
 # ─────────────────────────────────────────────────────────────────
 
+def _shipped_py_files(pack_dir, py_files):
+    """BUG-12.198: the .py files a registry publish actually packs.
+
+    Git-tracked files minus `.comfyignore`, when git answers and `pathspec`
+    is importable -- the registry's own packing rule. Otherwise every .py the
+    `py_files` fixture collected, which is a superset: it may name a dev
+    script that never ships, and that is a finding to read, not to silence.
+    """
+    try:
+        import pathspec
+    except ImportError:
+        return list(py_files)
+    try:
+        tracked = subprocess.run(
+            ["git", "ls-files", "-z"], cwd=pack_dir, capture_output=True,
+            text=True, encoding="utf-8", check=True,
+        ).stdout.split("\0")
+    except (OSError, subprocess.CalledProcessError):
+        return list(py_files)
+    tracked = [p for p in tracked if p.endswith(".py")]
+    ignore = os.path.join(pack_dir, ".comfyignore")
+    if os.path.isfile(ignore):
+        with open(ignore, "r", encoding="utf-8") as f:
+            spec = pathspec.PathSpec.from_lines("gitwildmatch", f.read().splitlines())
+        tracked = [p for p in tracked if not spec.match_file(p)]
+    return [os.path.join(pack_dir, p) for p in tracked]
+
+
 class TestPhase09Subprocess:
     """Verify subprocess safety patterns."""
 
@@ -877,6 +905,57 @@ class TestPhase09Subprocess:
         assert not issues, (
             f"BUG-09.02: communicate() used with ffmpeg in: "
             f"{', '.join(issues)}. Use stdin.write() + wait() instead."
+        )
+
+    def test_no_runtime_pip_install_in_shipped_code(self, pack_dir, py_files):
+        """BUG-12.198: a node pack must not install a package at run time.
+
+        The Comfy Registry's standards forbid "runtime package installation
+        through subprocess calls"; its pylint layer reports the call as
+        `subprocess-pip-install`, its reviewer writes `code-install`, and the
+        pack stays Flagged however clean its lexical scan reads. Modelled the
+        way the registry sees it: an AST walk, ANY callee (a pack's own spawn
+        wrapper counts), over the shipped set. Two shapes fire: an argv list
+        carrying "pip" and then "install" as separate elements, or a
+        spawn-named callee handed a string containing "pip install". An error
+        message that merely quotes a pip line is neither and does not fire.
+        """
+        spawn_names = {"run", "Popen", "call", "check_call", "check_output",
+                       "system", "popen"}
+        pip_shell = re.compile(r"\bpip\s+install\b")
+        issues = []
+        for fpath in _shipped_py_files(pack_dir, py_files):
+            with open(fpath, "r", encoding="utf-8", errors="replace") as f:
+                content = f.read()
+            try:
+                tree = ast.parse(content)
+            except SyntaxError:
+                continue
+            rel = os.path.relpath(fpath, pack_dir)
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                for arg in node.args:
+                    if isinstance(arg, (ast.List, ast.Tuple)):
+                        words = [e.value for e in arg.elts
+                                 if isinstance(e, ast.Constant)
+                                 and isinstance(e.value, str)]
+                        if "pip" in words and "install" in words[words.index("pip"):]:
+                            issues.append(f"{rel}:{node.lineno}")
+                            break
+                    elif (isinstance(arg, ast.Constant) and isinstance(arg.value, str)
+                          and pip_shell.search(arg.value)):
+                        fn = node.func
+                        callee = (fn.attr if isinstance(fn, ast.Attribute)
+                                  else getattr(fn, "id", ""))
+                        if callee in spawn_names:
+                            issues.append(f"{rel}:{node.lineno}")
+                            break
+        assert not issues, (
+            "BUG-12.198: a pip install is spawned at run time in shipped code: "
+            + ", ".join(issues)
+            + ". The registry flags this as code-install. Import what the user "
+            "installed and refuse with the pip line instead."
         )
 
 

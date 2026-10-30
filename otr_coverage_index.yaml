@@ -3438,3 +3438,10 @@ records:
   bible_id: '12.197'
   verdict: promoted
   source: headless-run
+- ref: apple/PROD_BUG_LOG.md (PBUG-20261030-01)
+  title: The registry flagged 2.3.34/2.3.35 "code-install" -- rtx_vsr pip-installed nvidia-vfx from
+    load() through the spawn boundary, and every version since 2.3.21 stayed Flagged; fixed
+    68d0a1417
+  bible_id: '12.198'
+  verdict: promoted
+  source: live-artifact
