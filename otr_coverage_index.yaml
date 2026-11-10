@@ -3445,3 +3445,10 @@ records:
   bible_id: '12.198'
   verdict: promoted
   source: live-artifact
+- ref: apple/PROD_BUG_LOG.md (PBUG-20261110-01)
+  title: The registry flagged 2.3.51 "information-disclosure, too-many-findings" -- a no-login GET
+    route served the whole ledger and the credits burned the machine name into every episode; fixed
+    adf158352
+  bible_id: '12.199'
+  verdict: promoted
+  source: live-artifact

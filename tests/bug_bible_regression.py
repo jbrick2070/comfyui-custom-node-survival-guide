@@ -958,6 +958,30 @@ class TestPhase09Subprocess:
             "installed and refuse with the pip line instead."
         )
 
+    def test_shipped_code_never_reads_the_machine_name(self, pack_dir, py_files):
+        """BUG-12.199: a node pack must not read the machine's network name.
+
+        A hostname burned into a credits card, a sidecar or file metadata
+        travels with every output a user shares, and it often carries the
+        owner's name; the Comfy Registry's policy layer flags it as
+        information-disclosure. Calls only, alias-resolved: a comment or a
+        docstring that names the function does not count.
+        """
+        readers = ("platform.node", "socket.gethostname", "socket.getfqdn")
+        issues = []
+        for fpath in _shipped_py_files(pack_dir, py_files):
+            with open(fpath, "r", encoding="utf-8", errors="replace") as f:
+                content = f.read()
+            hits = [r for r in readers if _code_calls(content, r)]
+            if hits:
+                issues.append(f"{os.path.relpath(fpath, pack_dir)} ({', '.join(hits)})")
+        assert not issues, (
+            "BUG-12.199: shipped code reads the machine name: "
+            + "; ".join(issues)
+            + ". Show the OS and hardware class instead; a hostname in a "
+            "shared output is information-disclosure to the registry."
+        )
+
 
 # ─────────────────────────────────────────────────────────────────
 # PHASE 12 — REGRESSION, GIT, HANDOFF

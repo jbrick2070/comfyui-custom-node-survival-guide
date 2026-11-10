@@ -12574,3 +12574,48 @@ bugs:
     the tree.
   tags: ["registry", "comfy-registry", "pip", "runtime-install", "subprocess", "code-install", "pylint", "yara", "status_reason", "reflag-pending-review", "publishing"]
   legacy_id: "OTR-PBUG-20261030-01"
+
+- id: "12.199"
+  phase: 12
+  area: "a-no-login-route-or-a-machine-name-in-shared-output-is-flagged-information-disclosure"
+  symptom: |
+    A Comfy Registry version is Flagged with a signed verdict reading
+    "policy-vN: information-disclosure" (often with "too-many-findings",
+    which means the reviewer stopped listing), while the pack's lexical scan
+    replica reads 0 findings. The statusHistory shows only
+    "reflag-pending-review" before it, so no YARA list names the line.
+  cause: |
+    Something hands data to a party that never asked the operator for it.
+    The two shapes seen: (1) an HTTP route the pack registers on ComfyUI's
+    server (`PromptServer.instance.routes.get(...)`) that answers with run
+    data -- a whole ledger, settings, an environment inventory, hardware
+    meters -- with no login, so anything that can reach the port can read
+    it; scrubbing paths out of the answer does not change what the route
+    is. (2) The machine's network name (`platform.node()`,
+    `socket.gethostname()`) burned into an output made to be shared (a
+    credits card, a sidecar, file metadata); a hostname often carries its
+    owner's name. Absolute paths in exception text are a smaller third:
+    ComfyUI echoes exception text to `/history` and the websocket, which
+    need no login either. A route that passed an earlier scan is no
+    evidence: the October 2026 policy layer re-reads every new version.
+  fix: |
+    Delete a data-serving route that nothing shipped calls -- do not gate
+    it behind an env switch, which is the same construct to a reviewer. A
+    tool that needs the data reads the file on disk from a script outside
+    the published zip. Stop reading the machine name at all; show the OS
+    and hardware class instead. Name files in exception text by basename
+    and keep the full path in the server log. Then pin it: a test over the
+    SHIPPED set (git-tracked minus .comfyignore) that no route is
+    registered, or that each one is on a reviewed list.
+  verify: |
+    Static: no shipped Python calls `platform.node()`, `socket.gethostname()`
+    or `socket.getfqdn()`, alias-resolved; every `.instance.routes` reach or
+    `add_routes`/`add_get` call in the shipped set is one the author can
+    justify to a reviewer (none, for a pack whose UI is ComfyUI's own).
+    Live: the next published version's status_reason reads "Passed
+    automated checks" or "reviewed-safe". Registry precedent:
+    deno-custom-nodes 0.7.127 deleted its no-login resource-monitor route
+    and went Active on "Passed automated checks" after four versions
+    flagged information-disclosure.
+  tags: ["registry", "comfy-registry", "information-disclosure", "http-route", "promptserver", "unauthenticated", "hostname", "platform-node", "status_reason", "too-many-findings", "publishing"]
+  legacy_id: "OTR-PBUG-20261110-01"
