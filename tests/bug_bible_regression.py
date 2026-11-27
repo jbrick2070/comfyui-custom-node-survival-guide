@@ -1031,6 +1031,45 @@ class TestPhase09Subprocess:
             % (len(defined), ", ".join(defined[:6]) + (" ..." if len(defined) > 6 else ""))
         )
 
+    def test_direct_subprocess_text_mode_names_an_encoding(self, pack_dir, py_files):
+        """BUG-12.201: text mode with no encoding decodes as cp1252 on Windows.
+
+        ffmpeg and friends write UTF-8; the first CJK character in their
+        output kills subprocess's reader thread and the captured text comes
+        back as None. A harness with PYTHONUTF8=1 never shows it. This is the
+        static floor for DIRECT `subprocess.*` calls only; a pack that spawns
+        through its own wrapper needs the wrapper to default the encoding,
+        and only a live leg or a cp1252 unit test proves that.
+        """
+        spawners = {"run", "Popen", "check_output", "check_call", "call"}
+        issues = []
+        for fpath in _shipped_py_files(pack_dir, py_files):
+            with open(fpath, "r", encoding="utf-8", errors="replace") as f:
+                content = f.read()
+            try:
+                tree = ast.parse(content)
+            except SyntaxError:
+                continue
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                func = node.func
+                if not (isinstance(func, ast.Attribute) and func.attr in spawners
+                        and getattr(func.value, "id", None) == "subprocess"):
+                    continue
+                kw = {k.arg: k.value for k in node.keywords if k.arg}
+                texty = any(isinstance(kw.get(k), ast.Constant) and kw[k].value is True
+                            for k in ("text", "universal_newlines"))
+                if texty and "encoding" not in kw:
+                    issues.append(f"{os.path.relpath(fpath, pack_dir)}:{node.lineno}")
+        assert not issues, (
+            "BUG-12.201: subprocess text mode with no encoding at "
+            + ", ".join(issues[:10])
+            + ". On a stock Windows install this decodes as cp1252 and the first "
+            "non-Latin character in the child's output loses the whole result. "
+            "Pass encoding='utf-8', errors='replace'."
+        )
+
 
 # ─────────────────────────────────────────────────────────────────
 # PHASE 12 — REGRESSION, GIT, HANDOFF

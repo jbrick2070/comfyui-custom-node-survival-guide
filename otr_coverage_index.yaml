@@ -3459,3 +3459,10 @@ records:
   bible_id: '12.200'
   verdict: promoted
   source: live-artifact
+- ref: apple/PROD_BUG_LOG.md (PBUG-20261127-02)
+  title: On the Windows desktop ComfyUI (no PYTHONUTF8) ffmpeg output carrying a Japanese title
+    killed subprocess's reader thread (cp1252 decode, byte 0x81) and the captured text came back
+    None; the spawn wrapper now defaults text mode to UTF-8
+  bible_id: '12.201'
+  verdict: promoted
+  source: live-artifact

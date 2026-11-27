@@ -12667,3 +12667,46 @@ bugs:
     pack this rule came from, and the boot found it in one request.
   tags: ["registry", "comfy-registry", "information-disclosure", "object_info", "exception_type", "history", "websocket", "ui-text", "absolute-path", "input-types", "publishing"]
   legacy_id: "OTR-PBUG-20261127-01"
+
+- id: "12.201"
+  phase: 12
+  area: encoding
+  symptom: |
+    On a stock Windows ComfyUI (Desktop or portable), an episode whose title
+    or text is Japanese, Chinese or Hindi logs `Exception in thread
+    Thread-N (_readerthread)` ... `UnicodeDecodeError: 'charmap' codec can't
+    decode byte 0x81` while ffmpeg or ffprobe runs, and the call's
+    `stdout` / `stderr` come back as None. The same workflow is clean under
+    the pack's own headless harness and on macOS.
+  cause: |
+    `subprocess.run(..., text=True)` (or `universal_newlines=True`) with no
+    `encoding=` decodes the child's output in the locale's code page, which
+    is cp1252 on a stock Windows install. ffmpeg, ffprobe, git and Blender
+    write UTF-8, so the first non-Latin character in a file name or a
+    metadata title raises inside subprocess's reader thread. The thread
+    dies, the captured text is lost, and the caller sees None: a caller
+    that only checks the return code survives, but one that parses
+    ffprobe's output (a duration, a stream count) gets nothing and fails
+    or falls back silently. A harness that sets PYTHONUTF8=1 (as headless
+    launchers must, see 02.15) runs in UTF-8 mode and can never show it,
+    so every automated leg passes while users' installs fail.
+  fix: |
+    Decode child output as UTF-8 explicitly: pass `encoding="utf-8",
+    errors="replace"` with `text=True`. Where a pack routes every spawn
+    through one wrapper, set that default inside the wrapper (only when
+    the caller named no encoding of its own), so every present and future
+    call site is covered at once. `errors="replace"` keeps a stray byte
+    from a tool that is not UTF-8 from killing the read.
+  verify: |
+    Live: run one episode whose title is Japanese on a Windows ComfyUI
+    started WITHOUT PYTHONUTF8 (the Desktop app, or the portable .bat),
+    then search the server log for `_readerthread` and `UnicodeDecodeError`.
+    Unit: with PYTHONUTF8 unset (check `sys.flags.utf8_mode == 0`), spawn
+    `python -c` writing UTF-8 bytes of a Japanese string through the pack's
+    spawn path with `text=True` and assert the text round-trips. Static, a
+    floor only: no direct `subprocess.*` call in the pack combines
+    `text=True` with no `encoding=`. The floor cannot see a wrapper's call
+    sites; the pack this came from spawned through a wrapper, so only the
+    live and unit checks would have caught it.
+  tags: ["windows", "encoding", "cp1252", "subprocess", "text-mode", "ffmpeg", "ffprobe", "unicode", "cjk", "pythonutf8", "harness-blind-spot", "xref-02.15"]
+  legacy_id: "OTR-PBUG-20261127-02"
