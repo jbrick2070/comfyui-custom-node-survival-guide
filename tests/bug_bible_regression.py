@@ -982,6 +982,55 @@ class TestPhase09Subprocess:
             "shared output is information-disclosure to the registry."
         )
 
+    def test_pack_exception_types_do_not_carry_the_install_folder(self, pack_dir, py_files):
+        """BUG-12.200: the type name of a pack's exception is published too.
+
+        ComfyUI imports a pack under a module name that is its folder path
+        and reports a failed node's type as `__module__.__qualname__`, so an
+        exception class the pack defines reaches `/history` as
+        `<absolute pack folder>.nodes.x.MyError`. This is the static floor:
+        a pack that defines exception classes sets `__module__` somewhere in
+        the code it ships. The real check is a boot and one refused prompt.
+        """
+        defined = []
+        sets_module = False
+        for fpath in _shipped_py_files(pack_dir, py_files):
+            with open(fpath, "r", encoding="utf-8", errors="replace") as f:
+                content = f.read()
+            try:
+                tree = ast.parse(content)
+            except SyntaxError:
+                continue
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ClassDef):
+                    for base in node.bases:
+                        name = getattr(base, "id", None) or getattr(base, "attr", "")
+                        if name in ("Exception", "BaseException") or name.endswith(
+                                ("Error", "Exception")):
+                            defined.append(
+                                f"{os.path.relpath(fpath, pack_dir)}:{node.name}")
+                            break
+                elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+                    targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                    for target in targets:
+                        if (getattr(target, "attr", None) == "__module__"
+                                or getattr(target, "id", None) == "__module__"):
+                            sets_module = True
+                elif isinstance(node, ast.Call):
+                    if (getattr(node.func, "id", None) == "setattr" and len(node.args) >= 2
+                            and getattr(node.args[1], "value", None) == "__module__"):
+                        sets_module = True
+        if not defined:
+            return
+        assert sets_module, (
+            "BUG-12.200: the pack defines %d exception class(es) (%s) and never "
+            "sets `__module__`. ComfyUI reports a failure's type as the class's "
+            "module path, and a custom node pack's module path is its absolute "
+            "install folder. Rewrite `__module__` on the pack's exception "
+            "classes at load, then prove it with a boot and a refused prompt."
+            % (len(defined), ", ".join(defined[:6]) + (" ..." if len(defined) > 6 else ""))
+        )
+
 
 # ─────────────────────────────────────────────────────────────────
 # PHASE 12 — REGRESSION, GIT, HANDOFF

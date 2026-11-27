@@ -12619,3 +12619,51 @@ bugs:
     flagged information-disclosure.
   tags: ["registry", "comfy-registry", "information-disclosure", "http-route", "promptserver", "unauthenticated", "hostname", "platform-node", "status_reason", "too-many-findings", "publishing"]
   legacy_id: "OTR-PBUG-20261110-01"
+
+- id: "12.200"
+  phase: 12
+  area: "a-node-speaks-through-defaults-type-names-and-canvas-text-not-only-error-messages"
+  symptom: |
+    A pack has scrubbed absolute paths out of its error messages and its log
+    lines, its scan replica reads 0 findings, and a registry version is still
+    Flagged or sits Pending under an information-disclosure policy. A headless
+    boot shows the install path, account name included, to anyone who can
+    reach the port: in `GET /object_info`, in the `exception_type` of a failed
+    prompt in `/history`, and in the `ui` text of a finished one.
+  cause: |
+    ComfyUI's API has no login, and a node hands it text through more
+    surfaces than the message of what it raises. (1) Every value in
+    INPUT_TYPES is served at `/object_info`: a widget default or a tooltip
+    built from `__file__` or a resolved folder is published before any prompt
+    runs. (2) ComfyUI imports a custom node pack under a module name that IS
+    its folder path, and reports a failure's type as `__module__ + "." +
+    __qualname__`, so an exception class the pack defines is reported as
+    `<absolute pack folder>.nodes.x.MyError`. No static read of the pack
+    shows this: the path is not in the source, it is in how the pack was
+    imported. (3) The `ui` dict a node returns (`{"ui": {"text": [...]}}`)
+    is stored in `/history` and sent on the websocket; a "saved to <path>"
+    line is the path. (4) An exception chained with `raise ... from exc`
+    carries the cause's message into the traceback ComfyUI logs.
+  fix: |
+    Treat every string that leaves a node as published. Declare widget
+    defaults as empty or relative and resolve them inside the node function.
+    At load, rewrite the `__module__` of the pack's own exception classes to
+    a name that starts at the pack, not at the drive. Redact `ui` text at the
+    same boundary that redacts exception text, and show an output file
+    relative to ComfyUI's output folder. Redact the whole `__cause__` /
+    `__context__` chain, not the top message. Say plainly, in the pack's
+    SECURITY.md, what ComfyUI adds by itself and a pack cannot change: the
+    traceback of any failed node names each source file by full path and
+    echoes the node's inputs.
+  verify: |
+    Live, on a throwaway install (CPU is enough): boot ComfyUI headless with
+    the pack, then (a) `GET /object_info` and search the pack's nodes for a
+    drive letter, a home folder or the account name; (b) POST a prompt the
+    pack refuses and read `exception_type` and `exception_message` from
+    `/history/<id>`; (c) run one real prompt and read `outputs.*.text`.
+    Static, a floor only: a pack that defines exception classes also sets
+    `__module__` somewhere in its shipped code. Model reviews of the
+    published zip do not find surface (2); eight of them missed it on the
+    pack this rule came from, and the boot found it in one request.
+  tags: ["registry", "comfy-registry", "information-disclosure", "object_info", "exception_type", "history", "websocket", "ui-text", "absolute-path", "input-types", "publishing"]
+  legacy_id: "OTR-PBUG-20261127-01"

@@ -3452,3 +3452,10 @@ records:
   bible_id: '12.199'
   verdict: promoted
   source: live-artifact
+- ref: apple/PROD_BUG_LOG.md (PBUG-20261127-01)
+  title: 2.3.61-2.3.63 Flagged and 2.3.64 Pending -- a live boot showed the install path in the
+    /object_info default, the exception_type and the ui text, surfaces no message redaction
+    covered; fixed 7a1d067b7
+  bible_id: '12.200'
+  verdict: promoted
+  source: live-artifact
