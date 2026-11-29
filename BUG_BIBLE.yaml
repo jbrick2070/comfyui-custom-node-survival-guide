@@ -12710,3 +12710,72 @@ bugs:
     live and unit checks would have caught it.
   tags: ["windows", "encoding", "cp1252", "subprocess", "text-mode", "ffmpeg", "ffprobe", "unicode", "cjk", "pythonutf8", "harness-blind-spot", "xref-02.15"]
   legacy_id: "OTR-PBUG-20261127-02"
+
+- id: "12.202"
+  phase: 12
+  area: llm-output
+  symptom: |
+    A story written by a small local model in Hindi, Japanese or Chinese shows
+    letters of another alphabet inside a word (Cyrillic, Greek, Bengali), or
+    a stray English word, in captions and credits, and the voice mispronounces
+    it. No error is logged.
+  cause: |
+    Structured-output and language checks accept any text that parses and holds
+    some letters of the target script. A small model mixes scripts at token
+    level.
+  fix: |
+    After writing, test each spoken word's letters against the episode
+    language's script (by Unicode name), allowing Latin for names and
+    acronyms. Ask the model to respell only the faulty words, accept a reply
+    only if it is wholly in the target script, about the same size and keeps
+    the native letters already typed, bound the asks, and flag what is left.
+  verify: |
+    Unit: feed a line with one foreign-script word through the pass with a
+    stub model and assert only that word changes; assert a reply in the wrong
+    script, or a whole sentence, changes nothing.
+  tags: ["llm", "unicode", "multilingual", "hindi", "japanese", "chinese", "captions", "tts"]
+  legacy_id: "OTR-PBUG-20261129-01"
+
+- id: "12.203"
+  phase: 12
+  area: llm-output
+  symptom: |
+    A generated line is well formed but is not the line asked for: the closing
+    narration repeats the opening, copies the last character line, or only
+    announces a line and stops at a colon; a later block of dialogue repeats an
+    earlier one word for word. In a non-English run the first reply to an
+    English-language prompt often comes back in English.
+  cause: |
+    The model is shown earlier text as context and echoes it; validation checks
+    only shape (non-empty, no brackets). A language instruction placed only in
+    the system prompt loses to the English text that follows it.
+  fix: |
+    Compare each generated line with the text the model was shown and refuse
+    echoes and unfinished lines, telling the model why and asking again, with a
+    fallback. Compare letters and combining marks, never `isalnum()` alone
+    (it drops Indic vowel signs). Repeat the language instruction at the end of
+    the final user message.
+  verify: |
+    Unit: a stub model returns the opening as the closing, then a real closing;
+    assert two calls, the complaint names the fault, and the real line is kept.
+    Live: read the closing line and the dialogue of one render per language.
+  tags: ["llm", "prompting", "multilingual", "echo", "retry", "dialogue"]
+  legacy_id: "OTR-PBUG-20261129-03"
+
+- id: "12.204"
+  phase: 12
+  area: unicode
+  symptom: |
+    A correct Hindi (or other Indic) name or label is rejected as too long, or
+    clipped, while Latin and CJK values of the same visible width pass.
+  cause: |
+    A display-width limit written as `len(text)` counts code points; vowel
+    signs and viramas are separate code points with no width of their own.
+  fix: |
+    Measure what is drawn: count characters whose Unicode category is not a
+    combining mark, or grapheme clusters, or the rendered pixel width.
+  verify: |
+    Unit: a two-word Devanagari name of more code points than the limit but
+    fewer letters is accepted; a value with more letters than the limit is not.
+  tags: ["unicode", "devanagari", "hindi", "length-limit", "grapheme", "display"]
+  legacy_id: "OTR-PBUG-20261129-06"

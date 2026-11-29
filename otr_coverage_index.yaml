@@ -3466,3 +3466,36 @@ records:
   bible_id: '12.201'
   verdict: promoted
   source: live-artifact
+- ref: apple/PROD_BUG_LOG.md (PBUG-20261129-01)
+  title: "Wrong-alphabet letters shipped inside native-script words"
+  bible_id: '12.202'
+  verdict: promoted
+  source: live-artifact
+- ref: apple/PROD_BUG_LOG.md (PBUG-20261129-02)
+  title: "A long writer model id crossed the credits column divider"
+  verdict: not-portable
+  source: live-artifact
+- ref: apple/PROD_BUG_LOG.md (PBUG-20261129-03)
+  title: "The closing announcer line was often not a closing"
+  bible_id: '12.203'
+  verdict: promoted
+  source: live-artifact
+- ref: apple/PROD_BUG_LOG.md (PBUG-20261129-04)
+  title: "An English word left inside a Hindi line"
+  bible_id: '12.202'
+  verdict: promoted
+  source: live-artifact
+- ref: apple/PROD_BUG_LOG.md (PBUG-20261129-05)
+  title: "A caption ended on one or two leftover words"
+  verdict: not-portable
+  source: live-artifact
+- ref: apple/PROD_BUG_LOG.md (PBUG-20261129-06)
+  title: "A correct Hindi character name was rejected as too long and stayed in English"
+  bible_id: '12.204'
+  verdict: promoted
+  source: live-artifact
+- ref: apple/PROD_BUG_LOG.md (PBUG-20261129-07)
+  title: "A grouped dialogue exchange played the same two lines twice"
+  bible_id: '12.203'
+  verdict: promoted
+  source: live-artifact
