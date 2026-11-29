@@ -2498,7 +2498,10 @@ class TestPhase07To12ProductionRegressionCatalog:
         from types import SimpleNamespace
         namespace = {
             "_LOG": logging.getLogger("Bible.ltx_health"),
-            "_receipt": SimpleNamespace(is_sanctioned_gap=lambda row: row.get("status") == "sanctioned_gap"),
+            "_receipt": SimpleNamespace(
+                is_sanctioned_gap=lambda row: row.get("status") == "sanctioned_gap",
+                sanctioned_gap_reason=lambda row: "still_gap",
+                sanctioned_gap_words=lambda reason: reason),
             "_vreg": SimpleNamespace(CAPABILITIES={"still_pan": {}}, is_registered=lambda eid: eid == "still_pan"),
             "_OPENING_MUSIC_SUFFIX": "_music_open", "RenderFloorError": RuntimeError,
             "otr_env": os.environ,
@@ -2636,6 +2639,24 @@ class TestPhase07To12ProductionRegressionCatalog:
         namespace = {key: getattr(typing, key) for key in ("Any", "NamedTuple", "Mapping", "Sequence")}
         namespace["re"] = re
         namespace["unicodedata"] = unicodedata
+        # The splice also asks the shared spoken-text cleaner whether a
+        # candidate leaves anything to say (BUG-11.64's rows must stay
+        # speakable). It is pure Python, so run the pack's own copy.
+        prep = os.path.join(pack_dir, "nodes", "_otr_script_prep.py")
+        if os.path.isfile(prep):
+            shared: dict = {"__name__": "_otr_script_prep_probe"}
+            with open(prep, encoding="utf-8") as handle:
+                prep_tree = ast.parse(handle.read(), filename=prep)
+            wanted_prep = {"_SPEAKER_PREFIX", "_PAREN", "_PAREN_GLYPHS",
+                           "_BRACKET", "_WS", "clean_spoken_text"}
+            body = [node for node in prep_tree.body
+                    if getattr(node, "name", None) in wanted_prep
+                    or (isinstance(node, ast.Assign)
+                        and getattr(node.targets[0], "id", None) in wanted_prep)]
+            shared["re"] = re
+            exec(compile(ast.Module(body=body, type_ignores=[]), prep, "exec"),
+                 shared)
+            namespace["clean_spoken_text"] = shared["clean_spoken_text"]
         module = ast.Module(body=definitions, type_ignores=[])
         exec(compile(module, path, "exec"), namespace)
         ground = namespace["_exact_interval"]
