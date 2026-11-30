@@ -88,3 +88,10 @@ class LadderExhausted(RuntimeError):
         super().__init__(
             f"[{provider}] every rung exhausted ({len(attempts)} attempts)"
         )
+
+# A stable, folder-free module name for every error class (Bug Bible
+# BUG-12.200): a caller that reports a failure by its type's module path
+# shows this name, never the folder the package was installed into.
+for _error_class in (ConsultError, ModelNotFound, EndpointMismatch, PermissionDenied, RateLimited, TransportError, AuthError, LadderExhausted):
+    _error_class.__module__ = "llm_round_robin.errors"
+del _error_class

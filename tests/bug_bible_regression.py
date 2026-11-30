@@ -3434,7 +3434,7 @@ class TestModelSpecificReferenceAdmission:
         try:
             in_worktree = subprocess.run(
                 ["git", "-C", pack_root, "rev-parse", "--is-inside-work-tree"],
-                capture_output=True, text=True, check=False,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
             )
         except OSError:
             in_worktree = None
@@ -3442,7 +3442,7 @@ class TestModelSpecificReferenceAdmission:
             tracked = subprocess.run(
                 ["git", "-C", pack_root, "ls-files", "--error-unmatch",
                  "--", receipt],
-                capture_output=True, text=True, check=False,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
             )
             if tracked.returncode != 0:
                 violations.append(
@@ -3725,17 +3725,17 @@ class TestModelSpecificReferenceAdmission:
 
         subprocess.run(
             ["git", "init", "--quiet"], cwd=tmp_path, check=True,
-            capture_output=True, text=True,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
         )
         subprocess.run(
             ["git", "add", "engine.py"], cwd=tmp_path, check=True,
-            capture_output=True, text=True,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
         )
         write_receipt()
         assert_rejected("untracked matched pixel A/B receipt")
         subprocess.run(
             ["git", "add", "evidence/matched-reference-ab.json"],
-            cwd=tmp_path, check=True, capture_output=True, text=True,
+            cwd=tmp_path, check=True, capture_output=True, text=True, encoding="utf-8", errors="replace",
         )
         self.test_reference_image_capability_requires_checkpoint_and_pixel_proof(
             [str(engine)], str(tmp_path)

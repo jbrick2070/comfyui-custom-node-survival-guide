@@ -43,7 +43,7 @@ def schema_check(yaml_path: Path) -> str:
                 str(yaml_path),
             ],
             stderr=subprocess.STDOUT,
-            text=True,
+            text=True, encoding="utf-8", errors="replace",
         )
         return out.splitlines()[-1]
     except subprocess.CalledProcessError as e:
