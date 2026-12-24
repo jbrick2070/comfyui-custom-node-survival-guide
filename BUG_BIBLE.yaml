@@ -12779,3 +12779,35 @@ bugs:
     fewer letters is accepted; a value with more letters than the limit is not.
   tags: ["unicode", "devanagari", "hindi", "length-limit", "grapheme", "display"]
   legacy_id: "OTR-PBUG-20261129-06"
+
+- id: "12.205"
+  phase: 12
+  area: "saved-records-in-the-output-folder-are-published-too"
+  symptom: |
+    A pack's SECURITY.md says its saved records (a ledger, a manifest, a
+    sidecar JSON) hold output-relative paths, unit tests on the named fields
+    pass, and a real run's record still holds full paths, account name
+    included. Different workflows leak different fields: one lane left 3,
+    another 30.
+  cause: |
+    ComfyUI serves its output folder with no login, so a file a node saves
+    there is as public as `/object_info`. The fix converted a list of fields;
+    every other writer (another renderer's receipts, picture rows, music rows)
+    keeps adding paths the list does not know, and a test built from the same
+    list cannot see them.
+  fix: |
+    Convert at one place, the run's last save, and by shape instead of by
+    field: every string value that is an absolute path inside the output root
+    becomes output-relative, wherever it sits. Decide from the text alone,
+    without opening or looking up the value. Leave paths outside the root as
+    they are and say so in SECURITY.md. Do it last, because nodes still open
+    those paths during the run, and give every later reader (a replay, an
+    import) the inverse step.
+  verify: |
+    Live: run one real episode per lane and search each JSON the run left
+    under the output folder for a drive letter, a home folder and the account
+    name; expect none. Then import that record and check every file it names
+    still opens. Unit: a record with a path in a field no list names comes out
+    relative, and a path outside the output root comes out unchanged.
+  tags: ["registry", "comfy-registry", "information-disclosure", "ledger", "sidecar", "absolute-path", "output-folder", "allowlist-drift", "replay", "publishing"]
+  legacy_id: "OTR-PBUG-20261223-01"

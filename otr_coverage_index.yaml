@@ -3499,3 +3499,8 @@ records:
   bible_id: '12.203'
   verdict: promoted
   source: live-artifact
+- ref: apple/PROD_BUG_LOG.md (PBUG-20261223-01)
+  title: "A finished episode's record still held full paths after 2.3.74 said it held none"
+  bible_id: '12.205'
+  verdict: promoted
+  source: live-artifact
