@@ -12802,11 +12802,15 @@ bugs:
     without opening or looking up the value. Leave paths outside the root as
     they are and say so in SECURITY.md. Do it last, because nodes still open
     those paths during the run, and give every later reader (a replay, an
-    import) the inverse step.
+    import) the inverse step. Then look for what still writes the record
+    AFTER that save (a cleanup receipt, a publish stamp) and give it the same
+    step, and match the root in every spelling the pack writes: an output
+    folder that is a junction or a symlink has two.
   verify: |
-    Live: run one real episode per lane and search each JSON the run left
-    under the output folder for a drive letter, a home folder and the account
-    name; expect none. Then import that record and check every file it names
+    Live: run one real episode per lane, with cleanup off and once with a
+    cleanup that keeps the record, and search every file the run left under the
+    output folder, not only the record, for a drive letter, a home folder and
+    the account name; expect none. Then import that record and check every file it names
     still opens. Unit: a record with a path in a field no list names comes out
     relative, and a path outside the output root comes out unchanged.
   tags: ["registry", "comfy-registry", "information-disclosure", "ledger", "sidecar", "absolute-path", "output-folder", "allowlist-drift", "replay", "publishing"]
