@@ -3509,3 +3509,28 @@ records:
   bible_id: '11.30'
   verdict: covered
   source: live-artifact
+- ref: apple/PROD_BUG_LOG.md (PBUG-20261231-01)
+  title: "SciFi News episodes were titled with the name of the story card they were dealt"
+  bible_id: '12.203'
+  verdict: covered
+  source: live-artifact
+- ref: apple/PROD_BUG_LOG.md (PBUG-20261231-03)
+  title: "Some pictures in a Mac episode were black"
+  bible_id: '07.33'
+  verdict: promoted
+  source: live-artifact
+- ref: apple/PROD_BUG_LOG.md (PBUG-20261231-04)
+  title: "One unfinished row threw away a whole shot-planner reply"
+  bible_id: '12.152'
+  verdict: covered
+  source: live-artifact
+- ref: apple/PROD_BUG_LOG.md (PBUG-20261231-05)
+  title: "A Mac's Qwen4 server outlived the ComfyUI that started it"
+  bible_id: '09.09'
+  verdict: promoted
+  source: live-artifact
+- ref: apple/PROD_BUG_LOG.md (PBUG-20261231-06)
+  title: "A badly laid out script ended a SciFi News episode"
+  bible_id: '11.66'
+  verdict: promoted
+  source: live-artifact

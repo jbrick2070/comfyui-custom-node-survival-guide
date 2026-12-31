@@ -12815,3 +12815,74 @@ bugs:
     relative, and a path outside the output root comes out unchanged.
   tags: ["registry", "comfy-registry", "information-disclosure", "ledger", "sidecar", "absolute-path", "output-folder", "allowlist-drift", "replay", "publishing"]
   legacy_id: "OTR-PBUG-20261223-01"
+
+- id: "07.33"
+  phase: 7
+  area: "some-pictures-are-black-on-apple-gpus"
+  symptom: |
+    On a Mac an SD 1.5 workflow paints most pictures correctly and now and then
+    one that is entirely black. No error, no warning, the queue says success. The
+    same workflow never does it on an NVIDIA card.
+  cause: |
+    The checkpoint's fp16 weights are run in fp16 on Metal (MPS), where a denoising
+    step turns to NaN at random; the VAE decodes NaN to black. It depends on
+    timing, not on the prompt or the seed: 12 of 15 pictures broke in one test,
+    2 of 49 in an episode, and hooks that read each layer made it go away.
+  fix: |
+    On MPS load the diffusion model with `model_options={"dtype": torch.bfloat16}`
+    (31 of 31 pictures whole, and faster) and leave the other devices' choice
+    alone. On every device test the sampled latent with `torch.isfinite(...).all()`
+    and name the picture in the log, because a black frame is a valid PNG.
+  verify: |
+    Live, on a Mac: paint at least 30 pictures and find none whose brightest pixel
+    is black. Unit: the loader asks for bf16 on MPS and passes no dtype on CUDA.
+  tags: ["mps", "metal", "mac", "fp16", "bf16", "nan", "black-image", "sd15", "silent"]
+  legacy_id: "OTR-PBUG-20261231-03"
+
+- id: "09.09"
+  phase: 9
+  area: "a-helper-server-outlives-a-killed-comfyui"
+  symptom: |
+    A node starts a server of its own (an LLM runtime, a voice worker). ComfyUI is
+    force-quit or crashes, and the server keeps running with its model: 15 GB of a
+    24 GB Mac, until somebody looks for it by hand.
+  cause: |
+    The server is ended by code inside ComfyUI (a `finally`, `atexit`, an unload
+    hook). None of it runs when the process is killed, and an operating system does
+    not end a child with its parent.
+  fix: |
+    Let something outside ComfyUI do it. On Windows put the child in a job object
+    with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`. On macOS start a small stdlib program
+    beside it that waits with `kqueue` (`KQ_FILTER_PROC`, `KQ_NOTE_EXIT`) for either
+    process to end, then ends the server; on Linux use `PR_SET_PDEATHSIG`. End only
+    the process id you started: the user may run the same server.
+  verify: |
+    Live: kill ComfyUI outright (`kill -9`, Task Manager) while the server is
+    answering. The server is gone within seconds, and one the user started is not.
+  tags: ["subprocess", "orphan-process", "server", "kill", "job-object", "kqueue", "mac", "windows", "memory"]
+  legacy_id: "OTR-PBUG-20261231-05"
+
+- id: "11.66"
+  phase: 11
+  area: "a-repair-request-is-answered-with-an-argument"
+  symptom: |
+    A refused draft is sent back with its faults and "repair this". Some models
+    answer about the request ("the draft already complies...") or return the same
+    text. The repair ladder is spent and the run fails, although the first draft
+    was nearly right.
+  cause: |
+    Three together. The draft was quoted inside the user's message, so the model
+    read it as somebody else's text to discuss. A fault that says only what is
+    wrong ("Bo never speaks") does not say what to write. And the last resort
+    looked only at the LAST attempt, which was the argument.
+  fix: |
+    Send the repair as a conversation: the assignment, the draft as the ASSISTANT's
+    own turn, then the faults. Say what to add for a fault of omission. Do not
+    count a reply without the artifact as a draft; ask the plain assignment again.
+    Keep every attempt, and let the last resort use the one that loses the least.
+  verify: |
+    Measure both ways on real refused drafts: 44 repairs each gave 7 replies
+    without a script before and none after. Unit: a ladder that is given one nearly
+    right draft and then three arguments delivers the draft.
+  tags: ["llm", "repair-ladder", "retry", "chat-template", "assistant-turn", "salvage", "qwen"]
+  legacy_id: "OTR-PBUG-20261231-06"
