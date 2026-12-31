@@ -3504,3 +3504,8 @@ records:
   bible_id: '12.205'
   verdict: promoted
   source: live-artifact
+- ref: apple/PROD_BUG_LOG.md (PBUG-20261230-01)
+  title: "The source notes were cut off on every try, and the episode was written without them"
+  bible_id: '11.30'
+  verdict: covered
+  source: live-artifact
