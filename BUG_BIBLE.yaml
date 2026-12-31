@@ -12886,3 +12886,34 @@ bugs:
     right draft and then three arguments delivers the draft.
   tags: ["llm", "repair-ladder", "retry", "chat-template", "assistant-turn", "salvage", "qwen"]
   legacy_id: "OTR-PBUG-20261231-06"
+
+- id: "11.67"
+  phase: 11
+  area: "an-item-that-may-fail-hides-a-service-that-is-gone"
+  symptom: |
+    A run that makes many items with a model (lines of a script, prompts, captions)
+    ends as a success, but from some point on every item is empty or a fallback.
+    The model's process had died, its credits were spent, or the network was down.
+  cause: |
+    The loop is built to survive ONE bad item: it catches the error, leaves the item
+    out and goes on. It catches a dead service in the same place, and every later
+    item then fails the same way. Each step is the intended behavior; only the sum
+    is wrong, so nothing reports it.
+  fix: |
+    When a request RAISED (not when it returned something unusable), ask the service
+    something trivial before giving the item up. If it answers, the trouble is the
+    item: try once more, then leave it out. If it does not, wait a bounded time with
+    growing pauses, letting Cancel through, then retry the item, or stop the run with
+    the service's own error, in an exception the per-item handler does not catch.
+    Also stop when more items failed than were made: a service can answer small
+    questions and fail every real one. Keep only the TEXT of a failed request's
+    error: the exception holds its frames, and with them the tensors of the failed
+    call, which leaves an out-of-memory retry less room than the first try.
+  verify: |
+    Live: end the model's process for 40 s in mid-run, then for good. The first run
+    must be complete, the second must stop with the service's error and publish
+    nothing. Unit: a service that always raises stops the run; one that raises for
+    one item only costs that item; no object of a failed call is alive at the next
+    request (weakref, garbage collector off).
+  tags: ["llm", "fail-soft", "per-item-fallback", "outage", "silent-success", "retry", "oom", "traceback"]
+  legacy_id: "OTR-PBUG-20261231-08"

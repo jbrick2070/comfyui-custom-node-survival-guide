@@ -3534,3 +3534,8 @@ records:
   bible_id: '11.66'
   verdict: promoted
   source: live-artifact
+- ref: apple/PROD_BUG_LOG.md (PBUG-20261231-08)
+  title: "An episode was published with the lines missing that its writer was not there to write"
+  bible_id: '11.67'
+  verdict: promoted
+  source: live-artifact
